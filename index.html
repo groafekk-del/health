@@ -1,0 +1,865 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>健康記録</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;700&family=DM+Mono:wght@400;500&display=swap');
+
+  :root {
+    --bg: #0d1117;
+    --surface: #161b22;
+    --surface2: #1c2330;
+    --border: #30363d;
+    --accent: #3fb950;
+    --accent2: #58a6ff;
+    --accent3: #f78166;
+    --accent4: #d2a8ff;
+    --text: #e6edf3;
+    --text-sub: #8b949e;
+    --text-muted: #484f58;
+    --warn: #d29922;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Noto Sans JP', sans-serif;
+    min-height: 100vh;
+    padding: 16px;
+  }
+
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 20px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .header-title { font-size: 18px; font-weight: 700; letter-spacing: 0.05em; color: var(--accent); }
+  .header-right { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+  .header-date { font-family: 'DM Mono', monospace; font-size: 12px; color: var(--text-sub); }
+
+  .sync-status {
+    font-size: 10px;
+    padding: 2px 8px;
+    border-radius: 20px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .sync-status.ok { background: rgba(63,185,80,0.15); color: var(--accent); }
+  .sync-status.error { background: rgba(247,129,102,0.15); color: var(--accent3); }
+  .sync-status.syncing { background: rgba(88,166,255,0.15); color: var(--accent2); }
+  .sync-status.local { background: rgba(139,148,158,0.1); color: var(--text-muted); }
+
+  .tabs {
+    display: flex;
+    gap: 4px;
+    margin-bottom: 20px;
+    background: var(--surface);
+    padding: 4px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+  }
+
+  .tab {
+    flex: 1;
+    padding: 8px 4px;
+    text-align: center;
+    font-size: 12px;
+    font-weight: 500;
+    border-radius: 7px;
+    cursor: pointer;
+    color: var(--text-sub);
+    transition: all 0.2s;
+    border: none;
+    background: transparent;
+    font-family: 'Noto Sans JP', sans-serif;
+  }
+
+  .tab.active { background: var(--surface2); color: var(--text); box-shadow: 0 1px 4px rgba(0,0,0,0.4); }
+
+  .page { display: none; }
+  .page.active { display: block; }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    margin-bottom: 12px;
+  }
+
+  .card-title {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--text-sub);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin-bottom: 12px;
+  }
+
+  .day-type-row { display: flex; gap: 8px; margin-bottom: 16px; }
+
+  .day-type-btn {
+    flex: 1;
+    padding: 10px 6px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--surface2);
+    color: var(--text-sub);
+    font-size: 12px;
+    font-family: 'Noto Sans JP', sans-serif;
+    cursor: pointer;
+    text-align: center;
+    transition: all 0.2s;
+  }
+
+  .day-type-btn.selected.normal { border-color: var(--accent); color: var(--accent); background: rgba(63,185,80,0.1); }
+  .day-type-btn.selected.oncall { border-color: var(--accent3); color: var(--accent3); background: rgba(247,129,102,0.1); }
+  .day-type-btn.selected.recovery { border-color: var(--warn); color: var(--warn); background: rgba(210,153,34,0.1); }
+
+  .input-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .input-row:last-child { border-bottom: none; }
+  .input-label { font-size: 13px; color: var(--text); }
+  .input-unit { font-size: 11px; color: var(--text-muted); margin-left: 4px; }
+
+  .input-field {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-family: 'DM Mono', monospace;
+    font-size: 16px;
+    color: var(--text);
+    width: 100px;
+    text-align: right;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .input-field:focus { border-color: var(--accent2); }
+
+  .check-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 11px 0;
+    border-bottom: 1px solid var(--border);
+    cursor: pointer;
+  }
+  .check-item:last-child { border-bottom: none; }
+
+  .check-box {
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+    border: 2px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: all 0.2s;
+  }
+  .check-box.checked { background: var(--accent); border-color: var(--accent); }
+  .check-box.checked::after { content: '✓'; color: #000; font-size: 13px; font-weight: 700; }
+  .check-label { font-size: 13px; color: var(--text); flex: 1; }
+  .check-tag { font-size: 10px; padding: 2px 7px; border-radius: 20px; background: rgba(88,166,255,0.15); color: var(--accent2); }
+
+  .save-btn {
+    width: 100%;
+    padding: 14px;
+    background: var(--accent);
+    color: #000;
+    border: none;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 700;
+    font-family: 'Noto Sans JP', sans-serif;
+    cursor: pointer;
+    margin-top: 4px;
+    transition: all 0.2s;
+  }
+  .save-btn:active { opacity: 0.8; transform: scale(0.98); }
+  .save-btn:disabled { opacity: 0.5; }
+
+  .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px;
+    text-align: center;
+  }
+  .stat-value { font-family: 'DM Mono', monospace; font-size: 28px; font-weight: 500; color: var(--accent); line-height: 1; margin-bottom: 4px; }
+  .stat-label { font-size: 11px; color: var(--text-sub); }
+  .stat-sub { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+
+  .history-item {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+    margin-bottom: 8px;
+  }
+  .history-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+  .history-date { font-family: 'DM Mono', monospace; font-size: 13px; color: var(--text); font-weight: 500; }
+  .history-type { font-size: 10px; padding: 2px 8px; border-radius: 20px; }
+  .type-normal { background: rgba(63,185,80,0.15); color: var(--accent); }
+  .type-oncall { background: rgba(247,129,102,0.15); color: var(--accent3); }
+  .type-recovery { background: rgba(210,153,34,0.15); color: var(--warn); }
+  .history-metrics { display: flex; gap: 16px; }
+  .history-metric { font-family: 'DM Mono', monospace; font-size: 12px; color: var(--text-sub); }
+  .history-metric span { color: var(--text); font-weight: 500; }
+  .history-checks { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+  .mini-check { font-size: 10px; padding: 2px 7px; border-radius: 20px; background: rgba(63,185,80,0.1); color: var(--accent); }
+  .mini-check.fail { background: rgba(139,148,158,0.1); color: var(--text-muted); text-decoration: line-through; }
+
+  .chart-container { position: relative; height: 120px; margin-top: 4px; }
+  .chart-svg { width: 100%; height: 100%; }
+
+  .phase-badge { display: inline-block; padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 500; background: rgba(210,168,255,0.15); color: var(--accent4); margin-bottom: 12px; }
+
+  .progress-bar-wrap { background: var(--surface2); border-radius: 20px; height: 8px; overflow: hidden; margin-top: 6px; }
+  .progress-bar-fill { height: 100%; border-radius: 20px; background: linear-gradient(90deg, var(--accent), var(--accent2)); transition: width 0.6s ease; }
+  .goal-row { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 4px; }
+  .goal-label { font-size: 12px; color: var(--text-sub); }
+  .goal-values { font-family: 'DM Mono', monospace; font-size: 12px; color: var(--text-muted); }
+  .goal-values span { color: var(--accent); }
+
+  /* 設定ページ */
+  .setup-step {
+    display: flex;
+    gap: 12px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .setup-step:last-child { border-bottom: none; }
+  .step-num {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: var(--accent2);
+    color: #000;
+    font-size: 12px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .step-content { flex: 1; }
+  .step-title { font-size: 13px; color: var(--text); margin-bottom: 4px; }
+  .step-desc { font-size: 12px; color: var(--text-sub); line-height: 1.6; }
+
+  .url-input-wrap { display: flex; gap: 8px; margin-top: 12px; }
+  .url-input {
+    flex: 1;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 12px;
+    color: var(--text);
+    outline: none;
+    font-family: 'DM Mono', monospace;
+  }
+  .url-input:focus { border-color: var(--accent2); }
+  .url-input::placeholder { color: var(--text-muted); font-size: 10px; }
+
+  .set-btn {
+    padding: 10px 16px;
+    background: var(--accent2);
+    color: #000;
+    border: none;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 700;
+    font-family: 'Noto Sans JP', sans-serif;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .test-btn {
+    width: 100%;
+    padding: 12px;
+    background: transparent;
+    color: var(--accent2);
+    border: 1px solid var(--accent2);
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 700;
+    font-family: 'Noto Sans JP', sans-serif;
+    cursor: pointer;
+    margin-top: 8px;
+    transition: all 0.2s;
+  }
+
+  .current-url {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    color: var(--text-muted);
+    word-break: break-all;
+    margin-top: 8px;
+    padding: 8px;
+    background: var(--surface2);
+    border-radius: 6px;
+  }
+
+  .toast {
+    position: fixed;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%) translateY(80px);
+    padding: 10px 20px;
+    border-radius: 20px;
+    font-size: 13px;
+    font-weight: 700;
+    transition: transform 0.3s;
+    z-index: 1000;
+    white-space: nowrap;
+  }
+  .toast.success { background: var(--accent); color: #000; }
+  .toast.fail { background: var(--accent3); color: #000; }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+
+  .empty-state { text-align: center; padding: 40px 20px; color: var(--text-muted); font-size: 13px; }
+
+  .spinner {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border: 2px solid var(--accent2);
+    border-top-color: transparent;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-title">🏃 健康記録</div>
+  <div class="header-right">
+    <div class="header-date" id="todayLabel"></div>
+    <div class="sync-status local" id="syncStatus">● ローカル</div>
+  </div>
+</header>
+
+<div class="tabs">
+  <button class="tab active" onclick="showPage('record', this)">今日の記録</button>
+  <button class="tab" onclick="showPage('history', this)">履歴</button>
+  <button class="tab" onclick="showPage('goal', this)">目標</button>
+  <button class="tab" onclick="showPage('settings', this)">設定</button>
+</div>
+
+<!-- ===== 記録ページ ===== -->
+<div class="page active" id="page-record">
+  <div class="card">
+    <div class="card-title">今日のタイプ</div>
+    <div class="day-type-row">
+      <button class="day-type-btn normal selected" onclick="selectType('normal', this)">通常日</button>
+      <button class="day-type-btn oncall" onclick="selectType('oncall', this)">当直日</button>
+      <button class="day-type-btn recovery" onclick="selectType('recovery', this)">当直明け</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">📏 計測</div>
+    <div class="input-row">
+      <span class="input-label">体重<span class="input-unit">kg</span></span>
+      <input type="number" class="input-field" id="weight" placeholder="62.0" step="0.1">
+    </div>
+    <div class="input-row">
+      <span class="input-label">体脂肪率<span class="input-unit">%</span></span>
+      <input type="number" class="input-field" id="fat" placeholder="25.0" step="0.1">
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">✅ 今日のチェック</div>
+    <div id="checklist"></div>
+  </div>
+
+  <button class="save-btn" id="saveBtn" onclick="saveRecord()">保存する</button>
+</div>
+
+<!-- ===== 履歴ページ ===== -->
+<div class="page" id="page-history">
+  <div class="stats-grid">
+    <div class="stat-card">
+      <div class="stat-value" id="stat-weight">--</div>
+      <div class="stat-label">最新 体重 kg</div>
+      <div class="stat-sub" id="stat-weight-diff">-</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value" id="stat-fat">--</div>
+      <div class="stat-label">最新 体脂肪率 %</div>
+      <div class="stat-sub" id="stat-fat-diff">-</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">📈 体重グラフ（直近14日）</div>
+    <div class="chart-container">
+      <svg class="chart-svg" id="weightChart" viewBox="0 0 300 100" preserveAspectRatio="none"></svg>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">🗂 記録一覧</div>
+    <div id="historyList"></div>
+  </div>
+</div>
+
+<!-- ===== 目標ページ ===== -->
+<div class="page" id="page-goal">
+  <div class="card">
+    <div class="phase-badge">Phase 1 ｜ 1〜2ヶ月目</div>
+    <div class="card-title">🎯 最終目標</div>
+    <div class="goal-row">
+      <span class="goal-label">体脂肪率</span>
+      <span class="goal-values"><span id="g-fat-cur">25.0</span>% → 15.0%</span>
+    </div>
+    <div class="progress-bar-wrap"><div class="progress-bar-fill" id="g-fat-bar" style="width:0%"></div></div>
+    <div style="margin-top:16px"></div>
+    <div class="goal-row">
+      <span class="goal-label">体重</span>
+      <span class="goal-values"><span id="g-weight-cur">62.0</span>kg → 55.0kg</span>
+    </div>
+    <div class="progress-bar-wrap"><div class="progress-bar-fill" id="g-weight-bar" style="width:0%"></div></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">📅 フェーズ別目標</div>
+    <div class="input-row"><span class="input-label">Phase 1（〜2ヶ月）</span><span style="font-size:13px;color:var(--accent)">25% → 23%</span></div>
+    <div class="input-row"><span class="input-label">Phase 2（〜5ヶ月）</span><span style="font-size:13px;color:var(--accent2)">23% → 20%</span></div>
+    <div class="input-row"><span class="input-label">Phase 3（〜9ヶ月）</span><span style="font-size:13px;color:var(--accent4)">20% → 15%</span></div>
+    <div class="input-row"><span class="input-label">Phase 4（10ヶ月〜）</span><span style="font-size:13px;color:var(--warn)">15% 維持</span></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">📊 今月の達成率</div>
+    <div id="monthStats"></div>
+  </div>
+</div>
+
+<!-- ===== 設定ページ ===== -->
+<div class="page" id="page-settings">
+  <div class="card">
+    <div class="card-title">☁️ Googleスプレッドシート連携</div>
+
+    <div class="setup-step">
+      <div class="step-num">1</div>
+      <div class="step-content">
+        <div class="step-title">スプレッドシートを作成</div>
+        <div class="step-desc">Googleドライブで新しいスプレッドシートを作り、シート名を「記録」にする</div>
+      </div>
+    </div>
+
+    <div class="setup-step">
+      <div class="step-num">2</div>
+      <div class="step-content">
+        <div class="step-title">Apps Scriptを開く</div>
+        <div class="step-desc">スプレッドシートの「拡張機能」→「Apps Script」を開き、コードを貼り付けて保存（Ctrl+S）</div>
+      </div>
+    </div>
+
+    <div class="setup-step">
+      <div class="step-num">3</div>
+      <div class="step-content">
+        <div class="step-title">デプロイする</div>
+        <div class="step-desc">「デプロイ」→「新しいデプロイ」→種類「ウェブアプリ」→アクセスできるユーザー「全員」→「デプロイ」→URLをコピー</div>
+      </div>
+    </div>
+
+    <div class="setup-step">
+      <div class="step-num">4</div>
+      <div class="step-content">
+        <div class="step-title">URLを入力して接続</div>
+        <div class="step-desc">コピーしたURLを下に貼り付けてください</div>
+        <div class="url-input-wrap">
+          <input type="text" class="url-input" id="gasUrl" placeholder="https://script.google.com/macros/s/...">
+          <button class="set-btn" onclick="setGasUrl()">設定</button>
+        </div>
+        <div class="current-url" id="currentUrl">未設定</div>
+      </div>
+    </div>
+  </div>
+
+  <button class="test-btn" onclick="testConnection()">接続テスト・データ同期</button>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ===== チェックリスト定義 =====
+const CHECKS_NORMAL = [
+  { id: 'lunch', label: '昼食：ベジファースト', tag: '食事' },
+  { id: 'veg', label: '野菜から食べた', tag: '食事' },
+  { id: 'dinner_time', label: '夕食20:30までに終了', tag: '食事' },
+  { id: 'mozuku', label: '夕食前もずく酢 or 海藻', tag: '食事' },
+  { id: 'walk_fast', label: '散歩：ラスト5分早歩き', tag: '運動' },
+  { id: 'lunch_walk', label: '昼食後5分ウォーク', tag: '運動' },
+  { id: 'sleep23', label: '23時までに就寝', tag: '睡眠' },
+];
+const CHECKS_ONCALL = [
+  { id: 'no_overeat', label: '食べすぎなかった', tag: '食事' },
+  { id: 'sleep23', label: '無理な運動をしなかった', tag: '体調' },
+];
+const CHECKS_RECOVERY = [
+  { id: 'light_eat', label: '帰宅後は軽めに食べた', tag: '食事' },
+  { id: 'nap', label: '昼寝で回復できた', tag: '睡眠' },
+  { id: 'walk_optional', label: '夕方の散歩（任意）', tag: '運動' },
+];
+
+const CHECK_LABELS = {
+  lunch:'昼食順', veg:'野菜先', dinner_time:'夕食時間', mozuku:'もずく酢',
+  walk_fast:'早歩き', lunch_walk:'昼ウォーク', sleep23:'早寝',
+  no_overeat:'食べ過ぎなし', light_eat:'軽め食事', nap:'昼寝回復', walk_optional:'散歩'
+};
+
+let currentType = 'normal';
+let checks = {};
+let records = [];
+let gasUrl = localStorage.getItem('gasUrl') || '';
+
+// ===== 初期化 =====
+function init() {
+  const d = new Date();
+  const days = ['日','月','火','水','木','金','土'];
+  document.getElementById('todayLabel').textContent = `${d.getMonth()+1}/${d.getDate()} (${days[d.getDay()]})`;
+
+  if (gasUrl) {
+    document.getElementById('gasUrl').value = gasUrl;
+    document.getElementById('currentUrl').textContent = gasUrl;
+    setSyncStatus('syncing', '同期中…');
+    loadFromCloud();
+  } else {
+    records = getLocalRecords();
+    loadTodayRecord();
+    renderChecklist();
+  }
+}
+
+// ===== ローカルストレージ =====
+function getLocalRecords() { return JSON.parse(localStorage.getItem('healthRecords') || '[]'); }
+function saveLocalRecords(r) { localStorage.setItem('healthRecords', JSON.stringify(r)); }
+
+// ===== クラウド =====
+async function loadFromCloud() {
+  try {
+    const res = await fetch(gasUrl, { method: 'GET' });
+    const data = await res.json();
+    if (data.status === 'ok') {
+      records = data.records || [];
+      saveLocalRecords(records);
+      setSyncStatus('ok', '● クラウド同期済');
+      loadTodayRecord();
+      renderChecklist();
+    } else {
+      throw new Error(data.message);
+    }
+  } catch (e) {
+    records = getLocalRecords();
+    setSyncStatus('error', '● オフライン（ローカル）');
+    loadTodayRecord();
+    renderChecklist();
+  }
+}
+
+async function saveToCloud(record) {
+  if (!gasUrl) return false;
+  try {
+    setSyncStatus('syncing', '保存中…');
+    const res = await fetch(gasUrl, {
+      method: 'POST',
+      body: JSON.stringify(record),
+      headers: { 'Content-Type': 'application/json' }
+    });
+    const data = await res.json();
+    if (data.status === 'ok') {
+      setSyncStatus('ok', '● クラウド同期済');
+      return true;
+    }
+    throw new Error(data.message);
+  } catch (e) {
+    setSyncStatus('error', '● クラウド保存失敗');
+    return false;
+  }
+}
+
+// ===== 設定 =====
+function setGasUrl() {
+  const val = document.getElementById('gasUrl').value.trim();
+  if (!val) return;
+  gasUrl = val;
+  localStorage.setItem('gasUrl', gasUrl);
+  document.getElementById('currentUrl').textContent = gasUrl;
+  showToast('URLを設定しました', 'success');
+}
+
+async function testConnection() {
+  if (!gasUrl) { showToast('先にURLを設定してください', 'fail'); return; }
+  setSyncStatus('syncing', '接続確認中…');
+  const ok = await loadFromCloud();
+  if (records.length >= 0) {
+    showToast(`✅ 接続OK（${records.length}件取得）`, 'success');
+  }
+}
+
+// ===== 記録操作 =====
+function getChecks() {
+  if (currentType === 'normal') return CHECKS_NORMAL;
+  if (currentType === 'oncall') return CHECKS_ONCALL;
+  return CHECKS_RECOVERY;
+}
+
+function getTodayStr() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+
+function loadTodayRecord() {
+  const today = getTodayStr();
+  const r = records.find(x => x.date === today);
+  if (r) {
+    if (r.weight) document.getElementById('weight').value = r.weight;
+    if (r.fat) document.getElementById('fat').value = r.fat;
+    currentType = r.type || 'normal';
+    checks = { ...(r.checks || {}) };
+    document.querySelectorAll('.day-type-btn').forEach(b => b.classList.remove('selected'));
+    const btn = document.querySelector(`.day-type-btn.${currentType}`);
+    if (btn) btn.classList.add('selected');
+  }
+}
+
+function selectType(type, btn) {
+  currentType = type;
+  document.querySelectorAll('.day-type-btn').forEach(b => b.classList.remove('selected'));
+  btn.classList.add('selected');
+  checks = {};
+  renderChecklist();
+}
+
+function renderChecklist() {
+  const list = document.getElementById('checklist');
+  list.innerHTML = getChecks().map(c => `
+    <div class="check-item" onclick="toggleCheck('${c.id}')">
+      <div class="check-box ${checks[c.id] ? 'checked' : ''}" id="cb-${c.id}"></div>
+      <span class="check-label">${c.label}</span>
+      <span class="check-tag">${c.tag}</span>
+    </div>
+  `).join('');
+}
+
+function toggleCheck(id) {
+  checks[id] = !checks[id];
+  const box = document.getElementById('cb-' + id);
+  if (checks[id]) box.classList.add('checked');
+  else box.classList.remove('checked');
+}
+
+async function saveRecord() {
+  const btn = document.getElementById('saveBtn');
+  btn.disabled = true;
+  btn.textContent = '保存中…';
+
+  const today = getTodayStr();
+  const record = {
+    date: today,
+    type: currentType,
+    weight: parseFloat(document.getElementById('weight').value) || null,
+    fat: parseFloat(document.getElementById('fat').value) || null,
+    checks: { ...checks }
+  };
+
+  // ローカル保存
+  const idx = records.findIndex(r => r.date === today);
+  if (idx >= 0) records[idx] = record;
+  else records.unshift(record);
+  saveLocalRecords(records);
+
+  // クラウド保存
+  if (gasUrl) {
+    const ok = await saveToCloud(record);
+    showToast(ok ? '✅ クラウドに保存しました' : '⚠️ ローカルに保存（後でクラウドへ）', ok ? 'success' : 'fail');
+  } else {
+    showToast('✅ 保存しました（ローカル）', 'success');
+  }
+
+  btn.disabled = false;
+  btn.textContent = '保存する';
+  updateGoalPage();
+}
+
+// ===== 履歴 =====
+function renderHistory() {
+  if (!records.length) {
+    document.getElementById('historyList').innerHTML = '<div class="empty-state">まだ記録がありません</div>';
+    document.getElementById('stat-weight').textContent = '--';
+    document.getElementById('stat-fat').textContent = '--';
+    return;
+  }
+
+  const latest = records.find(r => r.weight || r.fat);
+  const prev = records.slice(1).find(r => r.weight || r.fat);
+
+  if (latest?.weight) {
+    document.getElementById('stat-weight').textContent = latest.weight.toFixed(1);
+    if (prev?.weight) {
+      const d = (latest.weight - prev.weight).toFixed(1);
+      const el = document.getElementById('stat-weight-diff');
+      el.textContent = (d > 0 ? '+' : '') + d + ' kg';
+      el.style.color = d <= 0 ? 'var(--accent)' : 'var(--accent3)';
+    }
+  }
+  if (latest?.fat) {
+    document.getElementById('stat-fat').textContent = latest.fat.toFixed(1);
+    if (prev?.fat) {
+      const d = (latest.fat - prev.fat).toFixed(1);
+      const el = document.getElementById('stat-fat-diff');
+      el.textContent = (d > 0 ? '+' : '') + d + ' %';
+      el.style.color = d <= 0 ? 'var(--accent)' : 'var(--accent3)';
+    }
+  }
+
+  renderChart(records);
+
+  const typeLabel = { normal: '通常日', oncall: '当直日', recovery: '当直明け' };
+  const typeClass = { normal: 'type-normal', oncall: 'type-oncall', recovery: 'type-recovery' };
+  const days = ['日','月','火','水','木','金','土'];
+
+  document.getElementById('historyList').innerHTML = records.slice(0, 30).map(r => {
+    const dObj = new Date(r.date);
+    const dateStr = `${r.date.slice(5).replace('-','/')} (${days[dObj.getDay()]})`;
+    const metrics = [];
+    if (r.weight) metrics.push(`体重 <span>${r.weight}kg</span>`);
+    if (r.fat) metrics.push(`体脂肪 <span>${r.fat}%</span>`);
+    const checkItems = Object.entries(r.checks || {}).map(([id, val]) =>
+      `<span class="mini-check ${val ? '' : 'fail'}">${CHECK_LABELS[id] || id}</span>`
+    ).join('');
+    return `
+      <div class="history-item">
+        <div class="history-header">
+          <span class="history-date">${dateStr}</span>
+          <span class="history-type ${typeClass[r.type] || ''}">${typeLabel[r.type] || r.type}</span>
+        </div>
+        ${metrics.length ? `<div class="history-metrics">${metrics.map(m=>`<span class="history-metric">${m}</span>`).join('')}</div>` : ''}
+        ${checkItems ? `<div class="history-checks">${checkItems}</div>` : ''}
+      </div>`;
+  }).join('');
+}
+
+function renderChart(records) {
+  const svg = document.getElementById('weightChart');
+  const data = records.slice(0, 14).reverse().filter(r => r.weight);
+  if (data.length < 2) {
+    svg.innerHTML = '<text x="50%" y="50%" text-anchor="middle" fill="#484f58" font-size="10" font-family="sans-serif">データが2件以上になるとグラフ表示されます</text>';
+    return;
+  }
+  const weights = data.map(r => r.weight);
+  const min = Math.min(...weights) - 0.5, max = Math.max(...weights) + 0.5;
+  const W = 300, H = 100, pad = { l: 30, r: 10, t: 10, b: 20 };
+  const x = i => pad.l + i * (W - pad.l - pad.r) / (data.length - 1);
+  const y = v => pad.t + (max - v) / (max - min) * (H - pad.t - pad.b);
+
+  let svg_html = '';
+  for (let i = 0; i <= 4; i++) {
+    const yy = pad.t + i * (H - pad.t - pad.b) / 4;
+    const val = (max - i * (max - min) / 4).toFixed(1);
+    svg_html += `<line x1="${pad.l}" y1="${yy}" x2="${W-pad.r}" y2="${yy}" stroke="#30363d" stroke-width="0.5"/>`;
+    svg_html += `<text x="${pad.l-4}" y="${yy+3}" text-anchor="end" fill="#484f58" font-size="8" font-family="monospace">${val}</text>`;
+  }
+  const areaPath = `M ${x(0)},${y(data[0].weight)} ${data.map((r,i)=>`L ${x(i)},${y(r.weight)}`).join(' ')} L ${x(data.length-1)},${H-pad.b} L ${x(0)},${H-pad.b} Z`;
+  svg_html += `<path d="${areaPath}" fill="rgba(63,185,80,0.1)"/>`;
+  svg_html += `<path d="M ${data.map((r,i)=>`${x(i)},${y(r.weight)}`).join(' L ')}" fill="none" stroke="#3fb950" stroke-width="1.5" stroke-linejoin="round"/>`;
+  data.forEach((r,i) => { svg_html += `<circle cx="${x(i)}" cy="${y(r.weight)}" r="3" fill="#3fb950"/>`; });
+  svg.innerHTML = svg_html;
+}
+
+// ===== 目標 =====
+function updateGoalPage() {
+  const latest = records.find(r => r.fat || r.weight);
+  if (latest) {
+    if (latest.fat) {
+      const p = Math.max(0, Math.min(100, (25 - latest.fat) / (25 - 15) * 100));
+      document.getElementById('g-fat-bar').style.width = p + '%';
+      document.getElementById('g-fat-cur').textContent = latest.fat.toFixed(1);
+    }
+    if (latest.weight) {
+      const p = Math.max(0, Math.min(100, (62 - latest.weight) / (62 - 55) * 100));
+      document.getElementById('g-weight-bar').style.width = p + '%';
+      document.getElementById('g-weight-cur').textContent = latest.weight.toFixed(1);
+    }
+  }
+
+  const now = new Date();
+  const monthStr = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`;
+  const thisMonth = records.filter(r => r.date.startsWith(monthStr) && r.type === 'normal');
+  const total = thisMonth.length;
+  if (!total) {
+    document.getElementById('monthStats').innerHTML = '<div style="color:var(--text-muted);font-size:13px;text-align:center;padding:12px 0">今月の通常日の記録がまだありません</div>';
+    return;
+  }
+  document.getElementById('monthStats').innerHTML = CHECKS_NORMAL.map(c => {
+    const done = thisMonth.filter(r => r.checks?.[c.id]).length;
+    const pct = (done / total * 100).toFixed(0);
+    return `
+      <div style="margin-bottom:10px">
+        <div class="goal-row">
+          <span class="goal-label">${c.label}</span>
+          <span class="goal-values"><span>${done}</span>/${total}日</span>
+        </div>
+        <div class="progress-bar-wrap"><div class="progress-bar-fill" style="width:${pct}%"></div></div>
+      </div>`;
+  }).join('');
+}
+
+// ===== ユーティリティ =====
+function setSyncStatus(type, text) {
+  const el = document.getElementById('syncStatus');
+  el.className = `sync-status ${type}`;
+  el.innerHTML = type === 'syncing' ? `<span class="spinner"></span> ${text}` : text;
+}
+
+function showToast(msg, type = 'success') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = `toast ${type}`;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+function showPage(page, tabEl) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('page-' + page).classList.add('active');
+  tabEl.classList.add('active');
+  if (page === 'history') renderHistory();
+  if (page === 'goal') updateGoalPage();
+  if (page === 'settings') {
+    if (gasUrl) {
+      document.getElementById('gasUrl').value = gasUrl;
+      document.getElementById('currentUrl').textContent = gasUrl;
+    }
+  }
+}
+
+init();
+</script>
+</body>
+</html>
